@@ -29,126 +29,198 @@ const respuestasCV = {
         'No ha terminado la carrera aún, pero ha completado el 95% de los créditos requeridos.',
 };
 
-function responder(pregunta) {
-    // Normalizamos y quitamos tildes para evitar problemas con acentos
-    const texto = pregunta
+function normalizar(pregunta) {
+    return pregunta
         .toLowerCase()
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '');
+}
 
+function tieneAlguna(palabras, lista) {
+    return palabras.some((p) => lista.includes(p));
+}
+
+function mencionaSoftSkills(texto, palabras) {
+    return (
+        /soft\s*[-]?\s*skills?/.test(texto) ||
+        tieneAlguna(palabras, [
+            'softskills',
+            'softskill',
+            'soft',
+            'skills',
+            'interpersonales',
+            'cualidades',
+            'liderazgo',
+            'trabajador',
+            'equipo',
+            'colaborativo',
+        ])
+    );
+}
+
+function responder(pregunta) {
+    const texto = normalizar(pregunta);
     const palabras = texto.match(/\b[\w#]+\b/g) || [];
 
-    // Edad
-    if (palabras.includes('anos') || palabras.includes('edad')) {
-        return respuestasCV.edad;
-    }
+    const palabrasEstudio = [
+        'estudio',
+        'estudia',
+        'estudios',
+        'estudiando',
+        'universidad',
+        'facultad',
+        'escuela',
+        'unam',
+        'aragon',
+    ];
+    const palabrasCarrera = [
+        'carrera',
+        'ingenieria',
+        'computacion',
+        'grado',
+        'licenciatura',
+    ];
+    const palabrasUbicacion = [
+        'ubicacion',
+        'ubica',
+        'vive',
+        'reside',
+        'domicilio',
+        'localizacion',
+        'ciudad',
+        'mexico',
+    ];
+    const palabrasResumen = [
+        'resumen',
+        'perfil',
+        'presentacion',
+        'describe',
+        'descripcion',
+        'quien',
+        'sobre',
+    ];
+
+    // --- Reglas compuestas (más específicas primero) ---
+
+    if (tieneAlguna(palabras, ['anos', 'edad'])) return respuestasCV.edad;
 
     if (palabras.includes('nombre')) return respuestasCV.nombre;
 
-    const contactoPalabras = [
-        'contacto',
-        'telefono',
-        'teléfono',
-        'email',
-        'correo',
-        'linkedin',
-        'comunicar',
-        'comunico',
-        'comunicarse',
-        'comunicacion',
-    ];
-    if (palabras.some((p) => contactoPalabras.includes(p)))
-        return respuestasCV.contacto;
+    if (tieneAlguna(palabras, palabrasResumen)) return respuestasCV.resumenGeneral;
 
-    const ubicacionPalabras = [
-        'ubicacion',
-        'ubicación',
-        'vive',
-        'encuentra',
-        'esta',
-        'donde',
-        'dónde',
-        'sitio',
-        'localizacion',
-        'localización',
-    ];
-    if (palabras.some((p) => ubicacionPalabras.includes(p)))
-        return respuestasCV.ubicacion;
-
-    if (palabras.includes('estudio')) return respuestasCV.lugarEstudios;
-    if (palabras.includes('grado')) return respuestasCV.gradoEstudios;
-
-    const educacionPalabras = [
-        'educacion',
-        'educación',
-        'estudios',
-        'universidad',
-        'proyecto',
-        'formacion',
-        'formación',
-    ];
-    if (palabras.some((p) => educacionPalabras.includes(p)))
-        return respuestasCV.educacion;
-
-    const estadoCarreraPalabras = [
-        'termino',
-        'termino',
-        'termino',
-        'finalizo',
-        'carrera',
-    ];
     if (
-        palabras.some((p) => estadoCarreraPalabras.includes(p)) &&
-        (palabras.includes('termino') || palabras.includes('finalizo'))
-    )
+        tieneAlguna(palabras, [
+            'termino',
+            'termina',
+            'terminada',
+            'finalizo',
+            'finalizada',
+            'graduado',
+            'graduacion',
+            'creditos',
+        ]) &&
+        tieneAlguna(palabras, ['carrera', 'universidad', 'estudios', 'licenciatura'])
+    ) {
         return respuestasCV.estadoCarrera;
+    }
 
-    const palabrasLen = [
-        'lenguajes',
-        'programacion',
-        'programacion',
-        'codigos',
-        'javascript',
-        'c#',
-        'c',
-    ];
-    if (palabras.some((p) => palabrasLen.includes(p)))
+    // "donde estudio / donde estudia" → escuela (no ubicación)
+    if (
+        palabras.includes('donde') &&
+        tieneAlguna(palabras, palabrasEstudio)
+    ) {
+        return respuestasCV.lugarEstudios;
+    }
+
+    // "que estudio / que carrera" → grado académico
+    if (
+        (palabras.includes('que') || palabras.includes('cual')) &&
+        tieneAlguna(palabras, [...palabrasEstudio, ...palabrasCarrera])
+    ) {
+        return respuestasCV.gradoEstudios;
+    }
+
+    if (
+        tieneAlguna(palabras, palabrasUbicacion) ||
+        (palabras.includes('donde') &&
+            (palabras.includes('vive') || palabras.includes('esta')))
+    ) {
+        return respuestasCV.ubicacion;
+    }
+
+    if (tieneAlguna(palabras, palabrasCarrera)) return respuestasCV.gradoEstudios;
+
+    if (tieneAlguna(palabras, palabrasEstudio)) return respuestasCV.lugarEstudios;
+
+    if (
+        tieneAlguna(palabras, [
+            'contacto',
+            'telefono',
+            'email',
+            'correo',
+            'linkedin',
+            'comunicar',
+            'comunico',
+            'comunicarse',
+            'comunicacion',
+            'llamar',
+            'whatsapp',
+        ])
+    ) {
+        return respuestasCV.contacto;
+    }
+
+    if (
+        tieneAlguna(palabras, [
+            'educacion',
+            'formacion',
+            'proyecto',
+            'academico',
+            'experiencia',
+        ])
+    ) {
+        return respuestasCV.educacion;
+    }
+
+    if (
+        tieneAlguna(palabras, [
+            'lenguajes',
+            'programacion',
+            'programa',
+            'codigo',
+            'codigos',
+            'javascript',
+            'react',
+            'html',
+            'css',
+        ]) ||
+        palabras.includes('c#') ||
+        texto.includes('c#')
+    ) {
         return respuestasCV.lenguajes;
+    }
 
-    const herramientasPalabras = ['herramientas', 'software'];
-    if (palabras.some((p) => herramientasPalabras.includes(p)))
+    if (tieneAlguna(palabras, ['herramientas', 'software', 'office'])) {
         return respuestasCV.herramientas;
+    }
 
-    const sistemasPalabras = ['sistemas', 'operativos', 'windows', 'linux'];
-    if (palabras.some((p) => sistemasPalabras.includes(p)))
+    if (tieneAlguna(palabras, ['sistemas', 'operativos', 'windows', 'linux'])) {
         return respuestasCV.sistemas;
+    }
 
-    const softSkillsPalabras = [
-        'habilidades',
-        'soft',
-        'skills',
-        'interpersonales',
-        'cualidades',
-        'fortaleza',
-        'fuerza',
-        'liderazgo',
-        'trabajador',
-        'equipo',
-    ];
-    if (palabras.some((p) => softSkillsPalabras.includes(p)))
+    if (mencionaSoftSkills(texto, palabras)) {
         return respuestasCV.softSkills;
+    }
 
-    const idiomasPalabras = [
-        'idioma',
-        'idiomas',
-        'lengua',
-        'lenguas',
-        'ingles',
-    ];
-    if (palabras.some((p) => idiomasPalabras.includes(p)))
+    if (tieneAlguna(palabras, ['habilidades', 'fortalezas', 'competencias'])) {
+        return respuestasCV.habilidades;
+    }
+
+    if (tieneAlguna(palabras, ['idioma', 'idiomas', 'lengua', 'lenguas', 'ingles'])) {
         return respuestasCV.idiomas;
+    }
 
-    return 'Lo siento, no entiendo esa pregunta sobre el CV de Leonardo.';
+    return 'Lo siento, no entiendo esa pregunta sobre el CV de Leonardo. Prueba preguntar por su nombre, contacto, estudios, habilidades, soft skills o idiomas.';
 }
 
 function App() {
@@ -166,14 +238,15 @@ function App() {
     }, [messages]);
 
     function handleSend() {
-        if (!input.trim()) return;
-
-        const pregunta = input;
-        setMessages((prev) => [...prev, {from: 'user', text: pregunta}]);
+        const pregunta = input.trim();
+        if (!pregunta) return;
 
         const respuesta = responder(pregunta);
-
-        setMessages((prev) => [...prev, {from: 'bot', text: respuesta}]);
+        setMessages((prev) => [
+            ...prev,
+            {from: 'user', text: pregunta},
+            {from: 'bot', text: respuesta},
+        ]);
         setInput('');
     }
 
